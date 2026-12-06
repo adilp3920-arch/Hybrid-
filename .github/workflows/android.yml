@@ -7,9 +7,14 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build ERAB Debug APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -26,25 +31,46 @@ jobs:
 
       - name: Install Android SDK 35
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build ERAB APK
-        run: gradle -p ERAB_Hybrid_Android assembleDebug
-
-            - name: Find APK
+      - name: Check Android project
         run: |
-          find ERAB_Hybrid_Android -type f -name "*.apk"
+          echo "Checking ERAB project..."
+          ls -la ERAB_Hybrid_Android
+          test -f ERAB_Hybrid_Android/settings.gradle || \
+          test -f ERAB_Hybrid_Android/settings.gradle.kts
 
-      - name: Upload APK
+      - name: Build ERAB Debug APK
+        run: |
+          gradle -p ERAB_Hybrid_Android assembleDebug --stacktrace
+
+      - name: Find generated APK
+        id: apk
+        run: |
+          APK=$(find ERAB_Hybrid_Android \
+            -type f -name "*.apk" \
+            -path "*/outputs/apk/*" | head -n 1)
+
+          if [ -z "$APK" ]; then
+            echo "ERROR: No APK file was generated."
+            exit 1
+          fi
+
+          echo "APK found: $APK"
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload ERAB APK
         uses: actions/upload-artifact@v4
         with:
           name: ERAB-debug-APK
-          path: ERAB_Hybrid_Android/**/build/outputs/apk/**/*.apk
+          path: ${{ steps.apk.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 7
           
