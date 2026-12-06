@@ -36,9 +36,15 @@ jobs:
       - name: Build ERAB APK
         run: gradle -p ERAB_Hybrid_Android assembleDebug
 
+            - name: Find APK
+        run: |
+          find ERAB_Hybrid_Android -type f -name "*.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ERAB-debug-APK
-          path: ERAB_Hybrid_Android/app/build/outputs/apk/debug/*.apk
+          path: ERAB_Hybrid_Android/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 7
           
